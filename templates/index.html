@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Leftover Recipe Generator</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        /* Simple Top Bar */
+        .topbar {
+            width: 100%;
+            background: black;
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-sizing: border-box;
+        }
+
+        .topbar a {
+            color: white;
+            text-decoration: none;
+            background: #ff4d4d;
+            padding: 6px 12px;
+            border-radius: 4px;
+        }
+
+        .topbar a:hover {
+            background: #e60000;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(to right, #f6d365, #fda085);
+            margin: 0;
+            padding: 0;
+            text-align: center;
+        }
+
+        .container {
+            margin-top: 60px;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        textarea {
+            width: 60%;
+            height: 80px;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            font-size: 16px;
+        }
+
+        select, button {
+            margin-top: 15px;
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: none;
+            font-size: 16px;
+        }
+
+        button {
+            background-color: #333;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #555;
+        }
+
+        .recipe-container {
+            margin-top: 40px;
+            width: 70%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .recipe-card {
+            background-color: white;
+            padding: 30px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            text-align: left;
+            /* 2. ADDED: Slightly better line spacing for reading recipes */
+            line-height: 1.6; 
+        }
+
+        /* 3. ADDED: Styling specifically for the markdown elements */
+        .recipe-card h1, .recipe-card h2, .recipe-card h3 {
+            color: #333;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+        }
+        
+        .recipe-card ul, .recipe-card ol {
+            padding-left: 20px;
+        }
+
+        .loading {
+            font-size: 18px;
+            margin-top: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div>🍳 Smart Pantry AI</div>
+    <a href="/logout">Logout</a>
+</div>
+
+<div class="container">
+    <h1>🍳 AI Leftover Recipe Generator</h1>
+    <p>Turn your random ingredients into delicious meals!</p>
+
+    <textarea id="ingredients" placeholder="Enter ingredients (e.g., tomato, rice, onion)"></textarea>
+    <br>
+
+    <select id="cuisine">
+        <option value="Any">Any Cuisine</option>
+        <option value="Indian">Indian</option>
+        <option value="Italian">Italian</option>
+        <option value="Chinese">Chinese</option>
+        <option value="Healthy">Healthy</option>
+    </select>
+    <br>
+
+    <button onclick="generateRecipe()">Generate Recipe</button>
+
+    <div class="loading" id="loading"></div>
+</div>
+
+<div class="recipe-container" id="recipes"></div>
+
+<script>
+function generateRecipe() {
+    const ingredients = document.getElementById("ingredients").value;
+    const cuisine = document.getElementById("cuisine").value;
+    const loading = document.getElementById("loading");
+    const recipesDiv = document.getElementById("recipes");
+
+    if (!ingredients.trim()) {
+        alert("Please enter ingredients!");
+        return;
+    }
+
+    loading.innerHTML = "👨‍🍳 Chef is thinking...";
+    recipesDiv.innerHTML = "";
+
+    fetch("/generate", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            ingredients: ingredients,
+            cuisine: cuisine
+        })
+    })
+    .then(async (response) => {
+        const data = await response.json();
+        loading.innerHTML = "";
+
+        if (!response.ok) {
+            recipesDiv.innerHTML = `<p style="color:red;">Error: ${data.error || "Something went wrong."}</p>`;
+            console.error("Server Error:", data);
+            return;
+        }
+
+        displayRecipe(data.recipe);
+    })
+    .catch(error => {
+        loading.innerHTML = "";
+        recipesDiv.innerHTML = "<p style='color:red;'>Error connecting to server.</p>";
+        console.error("Connection Error:", error);
+    });
+}
+
+function displayRecipe(recipeText) {
+    const recipesDiv = document.getElementById("recipes");
+
+    const card = document.createElement("div");
+    card.className = "recipe-card";
+    
+    // 4. CHANGED: Replaced the <pre> tag with marked.parse() to render the HTML properly
+    card.innerHTML = marked.parse(recipeText);
+
+    recipesDiv.appendChild(card);
+}
+</script>
+
+</body>
+</html>
