@@ -1,15 +1,19 @@
 import os
-import requests
 from flask import Flask, render_template, request, redirect, session, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
+from google import genai
+
+# Load environment variables from the .env file
 load_dotenv()
 
 # --------------------
 # FLASK APP CONFIG
 # --------------------
 app = Flask(__name__)
+
+# Fetch the secret key securely from the environment
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "fallback-secret-for-dev")
 
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///users.db"
@@ -121,37 +125,19 @@ def generate():
         - Step-by-step Cooking Instructions
         """
         
-        # 1. Correct Endpoint (passing the API key in the URL)
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+        # Initialize the official Google GenAI SDK client
+        client = genai.Client(api_key=GEMINI_API_KEY)
         
-        # 2. Correct Payload Structure
-        payload = {
-            "contents": [{
-                "parts": [{"text": prompt}]
-            }],
-            "generationConfig": {
-                "temperature": 0.7,
+        # Generate the content using the latest model
+        response = client.models.generate_content(
+            model='gemini-2.5-flash', 
+            contents=prompt,
+        )
 
-            }
-        }
-        
-        headers = {'Content-Type': 'application/json'}
-
-        response = requests.post(url, json=payload, headers=headers)
-        response.raise_for_status() # This will raise an error if the request fails
-        
-        # 3. Correctly parse the Gemini response structure
-        response_data = response.json()
-        try:
-            recipe_text = response_data["candidates"][0]["content"]["parts"][0]["text"]
-        except (KeyError, IndexError):
-            recipe_text = "Failed to parse the recipe from the AI response."
-
-        return jsonify({"recipe": recipe_text})
+        return jsonify({"recipe": response.text})
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
 
 # --------------------
 # RUN APP
